@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dense Semantic Search Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+    };
+  </script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200 flex flex-col">
+
+  <!-- Top Navbar -->
+  <header class="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-10">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/20">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">Dense Semantic Search</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">FAISS + Cohere embed-english-v3.0 Vector Engine</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span id="statusBadge" class="text-xs px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 font-medium">
+          Checking server...
+        </span>
+        <button id="themeToggle" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Toggle Theme">
+          <svg id="sunIcon" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="moonIcon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Search Area -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-8 flex flex-col">
+    
+    <!-- Search Input Box -->
+    <form id="searchForm" class="mb-6">
+      <div class="relative flex items-center">
+        <input
+          type="text"
+          id="queryInput"
+          placeholder="Ask a conceptual question (e.g., 'how does the brain stay cushioned from shock')..."
+          class="w-full pl-5 pr-28 py-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent shadow-sm text-base transition-all"
+          required
+        />
+        <button
+          type="submit"
+          id="searchBtn"
+          class="absolute right-2 px-5 py-2.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-medium text-sm shadow-md shadow-indigo-500/20 transition-all cursor-pointer"
+        >
+          Search
+        </button>
+      </div>
+
+      <!-- Sample Conceptual Queries -->
+      <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span>Try conceptual queries:</span>
+        <button type="button" class="sample-btn px-2.5 py-1 rounded-md bg-slate-200/70 dark:bg-slate-800 hover:bg-indigo-500/15 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+          blocked blood flow to heart muscle
+        </button>
+        <button type="button" class="sample-btn px-2.5 py-1 rounded-md bg-slate-200/70 dark:bg-slate-800 hover:bg-indigo-500/15 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+          how kidneys save water during dehydration
+        </button>
+        <button type="button" class="sample-btn px-2.5 py-1 rounded-md bg-slate-200/70 dark:bg-slate-800 hover:bg-indigo-500/15 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+          subatomic particles and quantum behavior
+        </button>
+      </div>
+    </form>
+
+    <!-- Results Header -->
+    <div id="resultsMeta" class="hidden mb-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+      <span id="resultsCount"></span>
+      <span id="latencyBadge" class="font-mono text-cyan-600 dark:text-cyan-400"></span>
+    </div>
+
+    <!-- Results Container -->
+    <div id="resultsContainer" class="space-y-4">
+      <div class="text-center py-16 text-slate-400 dark:text-slate-600">
+        <p class="text-sm">Enter a natural-language question above to retrieve semantically similar passages.</p>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    const API_URL = "http://127.0.0.1:8000";
+
+    // Theme Toggle
+    const themeToggle = document.getElementById("themeToggle");
+    themeToggle.addEventListener("click", () => {
+      document.documentElement.classList.toggle("dark");
+    });
+
+    // Check Server Health on Load
+    async function checkHealth() {
+      const badge = document.getElementById("statusBadge");
+      try {
+        const res = await fetch(`${API_URL}/`);
+        const data = await res.json();
+        badge.textContent = `Online • ${data.indexed_passages} vectors`;
+        badge.className = "text-xs px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 font-medium";
+      } catch (err) {
+        badge.textContent = "Server Offline";
+        badge.className = "text-xs px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-medium";
+      }
+    }
+    checkHealth();
+
+    // Sample Query Buttons
+    document.querySelectorAll(".sample-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("queryInput").value = btn.textContent.trim();
+        document.getElementById("searchForm").dispatchEvent(new Event("submit"));
+      });
+    });
+
+    // Handle Search Submission
+    document.getElementById("searchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const query = document.getElementById("queryInput").value.trim();
+      if (!query) return;
+
+      const container = document.getElementById("resultsContainer");
+      const meta = document.getElementById("resultsMeta");
+      const searchBtn = document.getElementById("searchBtn");
+
+      searchBtn.disabled = true;
+      searchBtn.textContent = "Searching...";
+      container.innerHTML = `<div class="text-center py-12 text-indigo-500 text-sm animate-pulse">Computing query embedding & searching FAISS index...</div>`;
+
+      const startTime = performance.now();
+
+      try {
+        const response = await fetch(`${API_URL}/search`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: query, top_k: 5 }),
+        });
+
+        if (!response.ok) throw new Error("Search request failed");
+
+        const data = await response.json();
+        const elapsed = (performance.now() - startTime).toFixed(1);
+
+        meta.classList.remove("hidden");
+        document.getElementById("resultsCount").textContent = `Top ${data.results.length} semantic matches for "${data.query}"`;
+        document.getElementById("latencyBadge").textContent = `${elapsed} ms`;
+
+        if (data.results.length === 0) {
+          container.innerHTML = `<div class="text-center py-12 text-slate-500 text-sm">No matching passages found.</div>`;
+          return;
+        }
+
+        container.innerHTML = data.results
+          .map((item, idx) => {
+            const percentage = (item.score * 100).toFixed(1);
+            return `
+              <div class="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 transition-all shadow-sm">
+                <div class="flex items-center justify-between mb-2.5">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    Rank #${idx + 1}
+                  </span>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-300 border border-violet-500/20">
+                      Cosine: ${item.score.toFixed(4)} (${percentage}%)
+                    </span>
+                  </div>
+                </div>
+                <p class="text-slate-700 dark:text-slate-200 leading-relaxed text-sm sm:text-base">
+                  ${item.passage}
+                </p>
+              </div>
+            `;
+          })
+          .join("");
+      } catch (error) {
+        container.innerHTML = `
+          <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-sm">
+            Could not connect to FastAPI server at <code>${API_URL}</code>. Make sure <code>uvicorn server:app --reload</code> is running.
+          </div>
+        `;
+      } finally {
+        searchBtn.disabled = false;
+        searchBtn.textContent = "Search";
+      }
+    });
+  </script>
+</body>
+</html>

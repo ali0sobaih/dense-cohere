@@ -1,0 +1,35 @@
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Generated FAISS vector index & cache files
+*.index
+*.pkl
+
+# Local downloaded model weights (if you ever use local_model/)
+local_model/
+
+# Python virtual environments & bytecode
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Logs & temporary files
+*.log
+.pytest_cache/
+.ruff_cache/
+
+# Windows & editor artifacts
+Thumbs.db
+Desktop.ini
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
